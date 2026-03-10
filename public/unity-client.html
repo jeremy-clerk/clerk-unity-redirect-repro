@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unity Client Simulator</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .container {
+      background: #16213e;
+      padding: 2rem;
+      border-radius: 12px;
+      max-width: 500px;
+      width: 90%;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    }
+    h1 { font-size: 1.25rem; margin-bottom: 0.5rem; }
+    p { font-size: 0.875rem; color: #999; margin-bottom: 1.5rem; line-height: 1.5; }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 0.75rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 0.75rem;
+    }
+    .btn-primary { background: #7c3aed; color: white; }
+    .btn-primary:hover { background: #6d28d9; }
+    .log {
+      margin-top: 1rem;
+      background: #0f0f23;
+      border-radius: 8px;
+      padding: 1rem;
+      font-family: monospace;
+      font-size: 0.75rem;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .log-entry { margin-bottom: 0.25rem; color: #6ee7b7; }
+    code { background: #2d2d5e; padding: 0.15rem 0.4rem; border-radius: 4px; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Unity Client Simulator</h1>
+    <p>
+      Simulates a Unity game opening a system browser for Clerk sign-in.
+      The sign-in page will redirect to <code>/auth/callback</code> which grabs a JWT
+      and would deep-link it back via <code>myapp://auth?token=...</code>
+    </p>
+
+    <button class="btn btn-primary" onclick="openSignIn()">
+      Open Sign-In (simulates Unity opening browser)
+    </button>
+
+    <div class="log" id="log"></div>
+  </div>
+
+  <script>
+    const NEXTJS_BASE = window.location.origin;
+
+    function log(msg) {
+      const el = document.getElementById("log");
+      const entry = document.createElement("div");
+      entry.className = "log-entry";
+      entry.textContent = `[${new Date().toISOString().slice(11, 23)}] ${msg}`;
+      el.prepend(entry);
+    }
+
+    function openSignIn() {
+      const signInUrl = `${NEXTJS_BASE}/auth`;
+      log(`Opening sign-in: ${signInUrl}`);
+      log("Watch for double sign-in redirects in the opened tab...");
+
+      // This mimics Unity opening the system browser — a fresh tab with no existing session
+      window.open(signInUrl, "_blank");
+    }
+
+    log("Unity client simulator ready");
+    log(`Target: ${NEXTJS_BASE}`);
+  </script>
+</body>
+</html>
