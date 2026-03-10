@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Clerk Unity Redirect Reproduction
 
-## Getting Started
+Minimal reproduction of a Clerk `<SignIn>` bug where the component enters an infinite render loop after SSO (e.g. Google sign-in) when `forceRedirectUrl` is set. Instead of redirecting to the callback page, the user is bounced back to the sign-in page endlessly — even though `isSignedIn` is `true`.
 
-First, run the development server:
+## The scenario
+
+A Unity game client opens a system browser to a Clerk-hosted sign-in page. After sign-in, the callback page grabs a JWT via `getToken()` and deep-links it back to Unity via a custom URI scheme (`myapp://auth?token=...`).
+
+## The bug
+
+After completing sign-in (including Google SSO), the `<SignIn>` component redirects back to the sign-in page with `sign_in_force_redirect_url` and `redirect_url` as query params in the URL hash — but never actually navigates to the callback URL. The component re-renders hundreds of times with `isSignedIn: true`.
+
+## Workaround
+
+The auth page detects `isSignedIn === true` and manually calls `router.replace("/auth/callback")` to break the loop. See `src/app/auth/[[...auth]]/page.tsx`.
+
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Add your Clerk keys to `.env.local`:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
+CLERK_SECRET_KEY=sk_test_...
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Running
 
-## Learn More
+```bash
+pnpm dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Steps to reproduce
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Open `http://localhost:3000/unity-client.html` (simulates Unity opening a browser)
+2. Click "Open Sign-In"
+3. Sign in with Google (or any SSO provider)
+4. Observe the sign-in page looping instead of redirecting to `/auth/callback`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## What to check
 
-## Deploy on Vercel
+- **Browser console** — `[auth page]` logs show render count and `isSignedIn` state
+- **URL bar** — the hash fragment contains `sign_in_force_redirect_url` and `redirect_url` but the component never acts on them
+- **Network tab** — filter by document requests to see the redirect chain
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/
+  proxy.ts                        # Clerk middleware — public routes for / and /auth(.*)
+  app/
+    layout.tsx                    # ClerkProvider wrapper
+    page.tsx                      # Landing page with links
+    auth/
+      [[...auth]]/page.tsx        # <SignIn> + workaround for the loop bug
+      callback/page.tsx           # Calls getToken(), renders JWT and deep link
+public/
+  unity-client.html               # Unity client simulator
+```
